@@ -1,6 +1,4 @@
-"""Suite interna de benchmark comparando backtracking simples e MRV."""
-
-from __future__ import annotations
+"""Suíte interna de benchmark comparando backtracking simples e MRV."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -12,7 +10,7 @@ from sudokraft.solver import ComparisonResult, compare
 
 @dataclass(frozen=True, slots=True)
 class BenchmarkCase:
-    """Caso individual da suite de benchmark."""
+    """Caso individual da suíte de benchmark."""
 
     name: str
     difficulty: Difficulty
@@ -21,10 +19,38 @@ class BenchmarkCase:
 
 @dataclass(frozen=True, slots=True)
 class BenchmarkEntry:
-    """Resultado comparativo de um caso da suite de benchmark."""
+    """Resultado comparativo de um caso da suíte de benchmark."""
 
     case: BenchmarkCase
     comparison: ComparisonResult
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkSummary:
+    """Totais agregados da execução de uma suíte de benchmark."""
+
+    total_naive_ms: float
+    total_mrv_ms: float
+    total_naive_backtracks: int
+    total_mrv_backtracks: int
+    total_naive_steps: int
+    total_mrv_steps: int
+
+    @property
+    def speedup(self) -> float | None:
+        """Speedup agregado (tempo naive / tempo MRV)."""
+        if self.total_mrv_ms <= 0.0:
+            return None
+        return self.total_naive_ms / self.total_mrv_ms
+
+    @property
+    def backtrack_reduction_pct(self) -> float | None:
+        """Redução percentual agregada de retrocessos do MRV sobre o naive."""
+        if self.total_naive_backtracks == 0:
+            return None
+        return (
+            (self.total_naive_backtracks - self.total_mrv_backtracks) / self.total_naive_backtracks
+        ) * 100.0
 
 
 DEFAULT_BENCHMARK_SUITE: tuple[BenchmarkCase, ...] = (
@@ -79,10 +105,20 @@ DEFAULT_BENCHMARK_SUITE: tuple[BenchmarkCase, ...] = (
 def run_benchmark(
     cases: Sequence[BenchmarkCase] = DEFAULT_BENCHMARK_SUITE,
 ) -> list[BenchmarkEntry]:
-    """Executa a suite de benchmark comparando backtracking simples e MRV."""
-    entries: list[BenchmarkEntry] = []
-    for case in cases:
-        board = Board.from_string(case.puzzle)
-        comparison = compare(board)
-        entries.append(BenchmarkEntry(case=case, comparison=comparison))
-    return entries
+    """Executa a suíte de benchmark comparando backtracking simples e MRV."""
+    return [
+        BenchmarkEntry(case=case, comparison=compare(Board.from_string(case.puzzle)))
+        for case in cases
+    ]
+
+
+def summarize_benchmark(entries: Sequence[BenchmarkEntry]) -> BenchmarkSummary:
+    """Agrega os totais de tempo, passos e retrocessos de uma execução de benchmark."""
+    return BenchmarkSummary(
+        total_naive_ms=sum(entry.comparison.naive.elapsed_ms for entry in entries),
+        total_mrv_ms=sum(entry.comparison.mrv.elapsed_ms for entry in entries),
+        total_naive_backtracks=sum(entry.comparison.naive.backtracks for entry in entries),
+        total_mrv_backtracks=sum(entry.comparison.mrv.backtracks for entry in entries),
+        total_naive_steps=sum(entry.comparison.naive.steps for entry in entries),
+        total_mrv_steps=sum(entry.comparison.mrv.steps for entry in entries),
+    )

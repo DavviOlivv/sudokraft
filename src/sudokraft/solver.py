@@ -1,6 +1,4 @@
-"""Resolvedor de Sudoku 9x9 com Backtracking simples e heuristica MRV."""
-
-from __future__ import annotations
+"""Resolvedor de Sudoku 9x9 com Backtracking simples e heurística MRV."""
 
 import random
 import time
@@ -12,11 +10,10 @@ from sudokraft.board import ALL_DIGITS_MASK, CELL_COUNT, GRID_SIZE, Board, box_i
 _ROW_OF: tuple[int, ...] = tuple(idx // GRID_SIZE for idx in range(CELL_COUNT))
 _COL_OF: tuple[int, ...] = tuple(idx % GRID_SIZE for idx in range(CELL_COUNT))
 _BOX_OF: tuple[int, ...] = tuple(box_index(_ROW_OF[idx], _COL_OF[idx]) for idx in range(CELL_COUNT))
-_BIT_OF: tuple[int, ...] = tuple(1 << d for d in range(GRID_SIZE))
 
 
 class Strategy(StrEnum):
-    """Estrategia de busca utilizada pelo resolvedor."""
+    """Estratégia de busca utilizada pelo resolvedor."""
 
     NAIVE = "naive"
     MRV = "mrv"
@@ -24,7 +21,7 @@ class Strategy(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class SolveResult:
-    """Resultado e metricas de execucao de uma tentativa de resolucao."""
+    """Resultado e métricas de execução de uma tentativa de resolução."""
 
     strategy: Strategy
     solved: bool
@@ -36,29 +33,29 @@ class SolveResult:
 
 @dataclass(frozen=True, slots=True)
 class ComparisonResult:
-    """Comparacao de desempenho entre backtracking simples e MRV."""
+    """Comparação de desempenho entre backtracking simples e MRV."""
 
     naive: SolveResult
     mrv: SolveResult
 
     @property
     def speedup(self) -> float | None:
-        """Razao de tempo (naive / mrv). Retorna None se mrv levou 0 ms."""
-        if self.mrv.elapsed_ms <= 0.0:
+        """Razão de tempo (naive / mrv). Retorna None se não resolvido ou se MRV levou 0 ms."""
+        if not (self.naive.solved and self.mrv.solved) or self.mrv.elapsed_ms <= 0.0:
             return None
         return self.naive.elapsed_ms / self.mrv.elapsed_ms
 
     @property
     def backtrack_reduction_pct(self) -> float | None:
-        """Reducao percentual de retrocessos do MRV em relacao ao metodo simples."""
-        if self.naive.backtracks == 0:
+        """Redução percentual de retrocessos do MRV em relação ao método simples."""
+        if not (self.naive.solved and self.mrv.solved) or self.naive.backtracks == 0:
             return None
         return ((self.naive.backtracks - self.mrv.backtracks) / self.naive.backtracks) * 100.0
 
     @property
     def step_reduction_pct(self) -> float | None:
-        """Reducao percentual de passos recursivos do MRV em relacao ao metodo simples."""
-        if self.naive.steps == 0:
+        """Redução percentual de passos recursivos do MRV em relação ao método simples."""
+        if not (self.naive.solved and self.mrv.solved) or self.naive.steps == 0:
             return None
         return ((self.naive.steps - self.mrv.steps) / self.naive.steps) * 100.0
 
@@ -91,7 +88,7 @@ def _build_state(board: Board) -> _SearchState | None:
                 empties.append(idx)
                 continue
 
-            bit = _BIT_OF[val - 1]
+            bit = 1 << (val - 1)
             b = _BOX_OF[idx]
             if (row_masks[r] & bit) or (col_masks[c] & bit) or (box_masks[b] & bit):
                 return None
@@ -122,6 +119,15 @@ def _candidate_mask(state: _SearchState, idx: int) -> int:
     return ALL_DIGITS_MASK & ~used
 
 
+def _mask_to_bits(mask: int) -> list[int]:
+    bits: list[int] = []
+    while mask:
+        lsb = mask & -mask
+        bits.append(lsb)
+        mask ^= lsb
+    return bits
+
+
 def _solve_naive(state: _SearchState, pos: int) -> bool:
     state.steps += 1
     if pos == len(state.empties):
@@ -135,10 +141,9 @@ def _solve_naive(state: _SearchState, pos: int) -> bool:
 
     while mask:
         lsb = mask & -mask
-        digit = lsb.bit_length()
         mask ^= lsb
 
-        state.cells[idx] = digit
+        state.cells[idx] = lsb.bit_length()
         state.row_masks[r] |= lsb
         state.col_masks[c] |= lsb
         state.box_masks[b] |= lsb
@@ -156,7 +161,7 @@ def _solve_naive(state: _SearchState, pos: int) -> bool:
 
 
 def _select_mrv_index(state: _SearchState, pos: int) -> tuple[int, int]:
-    """Encontra o indice em state.empties[pos:] com menor quantidade de candidatos."""
+    """Encontra o índice em state.empties[pos:] com menor quantidade de candidatos."""
     empties = state.empties
     best_i = pos
     best_mask = 0
@@ -196,10 +201,9 @@ def _solve_mrv(state: _SearchState, pos: int) -> bool:
 
     while mask:
         lsb = mask & -mask
-        digit = lsb.bit_length()
         mask ^= lsb
 
-        state.cells[idx] = digit
+        state.cells[idx] = lsb.bit_length()
         state.row_masks[r] |= lsb
         state.col_masks[c] |= lsb
         state.box_masks[b] |= lsb
@@ -267,12 +271,11 @@ def _fill_mrv_random(state: _SearchState, pos: int, rng: random.Random) -> bool:
     c = _COL_OF[idx]
     b = _BOX_OF[idx]
 
-    digits = [d for d in range(1, GRID_SIZE + 1) if mask & _BIT_OF[d - 1]]
-    rng.shuffle(digits)
+    bits = _mask_to_bits(mask)
+    rng.shuffle(bits)
 
-    for digit in digits:
-        bit = _BIT_OF[digit - 1]
-        state.cells[idx] = digit
+    for bit in bits:
+        state.cells[idx] = bit.bit_length()
         state.row_masks[r] |= bit
         state.col_masks[c] |= bit
         state.box_masks[b] |= bit
@@ -290,9 +293,9 @@ def _fill_mrv_random(state: _SearchState, pos: int, rng: random.Random) -> bool:
 
 
 def solve(board: Board, strategy: Strategy = Strategy.MRV) -> SolveResult:
-    """Resolve um tabuleiro de Sudoku e retorna a solucao com metricas de execucao."""
-    state = _build_state(board)
+    """Resolve um tabuleiro de Sudoku e retorna a solução com métricas de execução."""
     start = time.perf_counter()
+    state = _build_state(board)
 
     if state is None:
         elapsed_ms = (time.perf_counter() - start) * 1000.0
@@ -319,14 +322,15 @@ def solve(board: Board, strategy: Strategy = Strategy.MRV) -> SolveResult:
 
 
 def compare(board: Board) -> ComparisonResult:
-    """Resolve o tabuleiro com ambas as estrategias para comparacao de desempenho."""
-    naive_result = solve(board, strategy=Strategy.NAIVE)
-    mrv_result = solve(board, strategy=Strategy.MRV)
-    return ComparisonResult(naive=naive_result, mrv=mrv_result)
+    """Resolve o tabuleiro com ambas as estratégias para comparação de desempenho."""
+    return ComparisonResult(
+        naive=solve(board, strategy=Strategy.NAIVE),
+        mrv=solve(board, strategy=Strategy.MRV),
+    )
 
 
 def count_solutions(board: Board, limit: int = 2) -> int:
-    """Conta quantas solucoes o tabuleiro possui ate o limite informado."""
+    """Conta quantas soluções o tabuleiro possui até o limite informado."""
     if limit < 1:
         raise ValueError(f"limit deve ser >= 1, recebeu {limit}")
 
@@ -337,7 +341,7 @@ def count_solutions(board: Board, limit: int = 2) -> int:
 
 
 def generate_solved_board(rng: random.Random) -> Board:
-    """Gera um tabuleiro 9x9 completo e valido com ordem aleatoria."""
+    """Gera um tabuleiro 9x9 completo e válido com ordem aleatória."""
     state = _build_state(Board.empty())
     if state is None or not _fill_mrv_random(state, 0, rng):
         raise RuntimeError("Falha inesperada ao gerar tabuleiro completo")

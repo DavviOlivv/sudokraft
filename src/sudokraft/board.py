@@ -1,8 +1,7 @@
-"""Representacao e validacao de tabuleiros de Sudoku 9x9."""
-
-from __future__ import annotations
+"""Representação e validação de tabuleiros de Sudoku 9x9."""
 
 from collections.abc import Sequence
+from typing import Literal, Self
 
 GRID_SIZE = 9
 BOX_SIZE = 3
@@ -11,13 +10,18 @@ ALL_DIGITS_MASK = 0x1FF
 
 _VALID_INPUT_CHARS = frozenset("0123456789.")
 
+type CellCoord = tuple[int, int]
+type Grid = Sequence[Sequence[int]]
+type FrozenGrid = tuple[tuple[int, ...], ...]
+type EmptyChar = Literal["0", "."]
+
 
 class InvalidBoardError(ValueError):
-    """Erro lancado quando um tabuleiro ou string de entrada e invalido."""
+    """Erro lançado quando um tabuleiro ou string de entrada é inválido."""
 
 
 def box_index(row: int, col: int) -> int:
-    """Retorna o indice da subgrade 3x3 (0 a 8) para a coordenada dada."""
+    """Retorna o índice da subgrade 3x3 (0 a 8) para a coordenada dada."""
     return (row // BOX_SIZE) * BOX_SIZE + (col // BOX_SIZE)
 
 
@@ -28,15 +32,15 @@ def _validate_coord(row: int, col: int) -> None:
 
 def _validate_value(value: int) -> None:
     if isinstance(value, bool) or not isinstance(value, int) or not (0 <= value <= GRID_SIZE):
-        raise InvalidBoardError(f"Valor de celula invalido: {value!r} (esperado inteiro de 0 a 9)")
+        raise InvalidBoardError(f"Valor de célula inválido: {value!r} (esperado inteiro de 0 a 9)")
 
 
 class Board:
-    """Representa um tabuleiro de Sudoku 9x9 com 0 indicando celulas vazias."""
+    """Representa um tabuleiro de Sudoku 9x9 com 0 indicando células vazias."""
 
     __slots__ = ("_grid",)
 
-    def __init__(self, grid: Sequence[Sequence[int]]) -> None:
+    def __init__(self, grid: Grid) -> None:
         if len(grid) != GRID_SIZE:
             raise InvalidBoardError(f"Tabuleiro deve ter {GRID_SIZE} linhas, recebeu {len(grid)}")
 
@@ -55,13 +59,13 @@ class Board:
         self._grid: list[list[int]] = normalized
 
     @classmethod
-    def empty(cls) -> Board:
+    def empty(cls) -> Self:
         """Cria um tabuleiro 9x9 totalmente vazio."""
         return cls([[0] * GRID_SIZE for _ in range(GRID_SIZE)])
 
     @classmethod
-    def from_string(cls, raw: str) -> Board:
-        """Constroi um tabuleiro a partir de uma string de 81 caracteres ('0' ou '.' para vazio)."""
+    def from_string(cls, raw: str) -> Self:
+        """Constrói um tabuleiro a partir de uma string de 81 caracteres ('0' ou '.' para vazio)."""
         cleaned = raw.strip()
         if len(cleaned) != CELL_COUNT:
             raise InvalidBoardError(
@@ -72,49 +76,49 @@ class Board:
         invalid_chars = sorted({ch for ch in cleaned if ch not in _VALID_INPUT_CHARS})
         if invalid_chars:
             raise InvalidBoardError(
-                f"Caracteres invalidos na string de tabuleiro: {', '.join(invalid_chars)}"
+                f"Caracteres inválidos na string de tabuleiro: {', '.join(invalid_chars)}"
             )
 
         values = [0 if ch == "." else int(ch) for ch in cleaned]
         grid = [values[i : i + GRID_SIZE] for i in range(0, CELL_COUNT, GRID_SIZE)]
         return cls(grid)
 
-    def to_string(self, empty_char: str = "0") -> str:
+    def to_string(self, empty_char: EmptyChar = "0") -> str:
         """Exporta o tabuleiro para uma string de 81 caracteres."""
         if empty_char not in {"0", "."}:
-            raise ValueError(f"empty_char invalido: {empty_char!r} (use '0' ou '.')")
+            raise ValueError(f"empty_char inválido: {empty_char!r} (use '0' ou '.')")
 
         return "".join(empty_char if val == 0 else str(val) for row in self._grid for val in row)
 
-    def copy(self) -> Board:
-        """Retorna uma copia independente do tabuleiro."""
-        return Board(self._grid)
+    def copy(self) -> Self:
+        """Retorna uma cópia independente do tabuleiro."""
+        return type(self)(self._grid)
 
     def get(self, row: int, col: int) -> int:
-        """Retorna o valor da celula (0 para vazia, 1..9 para preenchida)."""
+        """Retorna o valor da célula (0 para vazia, 1..9 para preenchida)."""
         _validate_coord(row, col)
         return self._grid[row][col]
 
     def set(self, row: int, col: int, value: int) -> None:
-        """Define o valor de uma celula (0 para limpar, 1..9 para preencher)."""
+        """Define o valor de uma célula (0 para limpar, 1..9 para preencher)."""
         _validate_coord(row, col)
         _validate_value(value)
         self._grid[row][col] = value
 
-    def rows(self) -> tuple[tuple[int, ...], ...]:
-        """Retorna uma visao imutavel das 9 linhas do tabuleiro."""
+    def rows(self) -> FrozenGrid:
+        """Retorna uma visão imutável das 9 linhas do tabuleiro."""
         return tuple(tuple(row) for row in self._grid)
 
     def clue_count(self) -> int:
-        """Retorna a quantidade de celulas preenchidas no tabuleiro."""
+        """Retorna a quantidade de células preenchidas no tabuleiro."""
         return sum(1 for row in self._grid for val in row if val != 0)
 
-    def empty_cells(self) -> list[tuple[int, int]]:
-        """Lista as coordenadas (linha, coluna) de todas as celulas vazias."""
+    def empty_cells(self) -> list[CellCoord]:
+        """Lista as coordenadas (linha, coluna) de todas as células vazias."""
         return [(r, c) for r in range(GRID_SIZE) for c in range(GRID_SIZE) if self._grid[r][c] == 0]
 
     def is_valid(self) -> bool:
-        """Verifica se nao ha digitos repetidos em nenhuma linha, coluna ou subgrade 3x3."""
+        """Verifica se não há dígitos repetidos em nenhuma linha, coluna ou subgrade 3x3."""
         row_masks = [0] * GRID_SIZE
         col_masks = [0] * GRID_SIZE
         box_masks = [0] * GRID_SIZE
@@ -135,7 +139,7 @@ class Board:
         return True
 
     def is_complete(self) -> bool:
-        """Retorna True se todas as 81 celulas estiverem preenchidas."""
+        """Retorna True se todas as 81 células estiverem preenchidas."""
         return all(val != 0 for row in self._grid for val in row)
 
     def is_solved(self) -> bool:
@@ -143,7 +147,7 @@ class Board:
         return self.is_complete() and self.is_valid()
 
     def candidates(self, row: int, col: int) -> tuple[int, ...]:
-        """Retorna os digitos validos (1..9) para uma celula vazia, ou () se ja preenchida."""
+        """Retorna os dígitos válidos (1..9) para uma célula vazia, ou () se já preenchida."""
         _validate_coord(row, col)
         if self._grid[row][col] != 0:
             return ()

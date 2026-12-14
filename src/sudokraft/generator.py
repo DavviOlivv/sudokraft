@@ -1,6 +1,4 @@
-"""Gerador de tabuleiros de Sudoku 9x9 com solucao unica garantida."""
-
-from __future__ import annotations
+"""Gerador de tabuleiros de Sudoku 9x9 com solução única garantida."""
 
 import random
 from dataclasses import dataclass
@@ -11,7 +9,7 @@ from sudokraft.solver import count_solutions, generate_solved_board
 
 
 class Difficulty(StrEnum):
-    """Niveis de dificuldade baseados na quantidade alvo de pistas removidas."""
+    """Níveis de dificuldade baseados na quantidade alvo de pistas removidas."""
 
     EASY = "easy"
     MEDIUM = "medium"
@@ -27,13 +25,21 @@ _REMOVAL_TARGETS: dict[Difficulty, int] = {
 
 @dataclass(frozen=True, slots=True)
 class GeneratedPuzzle:
-    """Resultado da geracao de um puzzle com sua solucao unica e metadados."""
+    """Resultado da geração de um puzzle com sua solução única e metadados."""
 
     puzzle: Board
     solution: Board
     difficulty: Difficulty
-    clues: int
-    removed: int
+
+    @property
+    def clues(self) -> int:
+        """Quantidade de pistas preenchidas no puzzle gerado."""
+        return self.puzzle.clue_count()
+
+    @property
+    def removed(self) -> int:
+        """Quantidade de células removidas a partir da solução completa."""
+        return CELL_COUNT - self.clues
 
 
 def generate(
@@ -41,7 +47,7 @@ def generate(
     *,
     seed: int | None = None,
 ) -> GeneratedPuzzle:
-    """Gera um tabuleiro valido de Sudoku garantindo solucao unica."""
+    """Gera um tabuleiro válido de Sudoku garantindo solução única."""
     rng = random.Random(seed)
     solution = generate_solved_board(rng)
     puzzle = solution.copy()
@@ -68,6 +74,4 @@ def generate(
         puzzle=puzzle,
         solution=solution,
         difficulty=difficulty,
-        clues=puzzle.clue_count(),
-        removed=removed,
     )
