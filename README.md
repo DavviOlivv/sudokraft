@@ -43,7 +43,7 @@ sudokraft/
 │       ├── board.py            # Tabuleiro 9x9, validação de regras e strings de 81 caracteres
 │       ├── solver.py           # Resolvedor naive vs. MRV, SolveResult, ComparisonResult e contagem
 │       ├── generator.py        # Gerador com unicidade garantida (easy, medium, hard)
-│       ├── benchmark.py        # Suíte interna com 9 tabuleiros curados
+│       ├── benchmark.py        # Suíte interna com 9 tabuleiros curados e agregação de métricas
 │       ├── formatting.py       # Renderização ASCII de tabuleiros e tabelas
 │       └── cli.py              # CLI em argparse (solve, generate, benchmark)
 └── tests/
@@ -94,20 +94,20 @@ Saída:
 | 8 1 2 | 9 3 5 | 7 6 4 |
 +-------+-------+-------+
 
-Comparacao de Desempenho (Naive vs. MRV)
+Comparação de Desempenho (Naive vs. MRV)
 ----------------------------------------------------------
-Metrica              |          Naive |            MRV
+Métrica              |          Naive |            MRV
 ----------------------------------------------------------
-Tempo (ms)           |        166.248 |          0.834
+Tempo (ms)           |        160.174 |          0.845
 Passos recursivos    |         326737 |            376
 Retrocessos          |         326680 |            319
 ----------------------------------------------------------
-Speedup (tempo):        199.35x
-Reducao de passos:      99.9%
-Reducao de retrocessos: 99.9%
+Speedup (tempo):        189.64x
+Redução de passos:      99.9%
+Redução de retrocessos: 99.9%
 ```
 
-Também é possível resolver usando uma única estratégia (`mrv` por padrão, ou `naive`):
+Também é possível resolver usando uma única estratégia (`mrv` por padrão, ou `naive`; `--compare` e `--strategy` são mutuamente exclusivos):
 
 ```bash
 uv run sudokraft solve 530070000600195000098000060800060003400803001700020006060000280000419005000080079 --strategy mrv
@@ -157,16 +157,16 @@ Resultado obtido via `uv run sudokraft benchmark` (Python 3.15.3 em Linux x86_64
 
 | Caso | Dificuldade | Naive (ms) | MRV (ms) | Retrocessos Naive | Retrocessos MRV | Speedup | Redução de Retrocessos |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `easy-1` | `easy` | 1.915 | 0.075 | 4,157 | 0 | 25.56x | 100.0% |
-| `easy-2` | `easy` | 0.084 | 0.096 | 151 | 0 | 0.87x | 100.0% |
-| `easy-3` | `easy` | 0.121 | 0.101 | 243 | 10 | 1.20x | 95.9% |
-| `medium-1` | `medium` | 8.703 | 0.333 | 18,969 | 134 | 26.15x | 99.3% |
-| `medium-2` | `medium` | 0.738 | 0.164 | 1,631 | 47 | 4.49x | 97.1% |
-| `medium-3` | `medium` | 12.958 | 0.539 | 28,604 | 211 | 24.06x | 99.3% |
-| `hard-1` | `hard` | 139.003 | 0.770 | 326,680 | 319 | 180.61x | 99.9% |
-| `hard-2` | `hard` | 88.787 | 0.209 | 216,200 | 53 | 425.54x | 100.0% |
-| `hard-3` | `hard` | 136.773 | 0.611 | 323,841 | 200 | 223.77x | 99.9% |
-| **TOTAL** | — | **389.080** | **2.897** | **920,476** | **974** | **134.31x** | **99.9%** |
+| `easy-1` | `easy` | 2.184 | 0.103 | 4,157 | 0 | 21.28x | 100.0% |
+| `easy-2` | `easy` | 0.124 | 0.192 | 151 | 0 | 0.64x | 100.0% |
+| `easy-3` | `easy` | 0.138 | 0.112 | 243 | 10 | 1.23x | 95.9% |
+| `medium-1` | `medium` | 8.758 | 0.351 | 18,969 | 134 | 24.96x | 99.3% |
+| `medium-2` | `medium` | 0.769 | 0.175 | 1,631 | 47 | 4.40x | 97.1% |
+| `medium-3` | `medium` | 13.772 | 0.559 | 28,604 | 211 | 24.62x | 99.3% |
+| `hard-1` | `hard` | 158.870 | 0.847 | 326,680 | 319 | 187.50x | 99.9% |
+| `hard-2` | `hard` | 104.328 | 0.237 | 216,200 | 53 | 440.36x | 100.0% |
+| `hard-3` | `hard` | 152.338 | 0.710 | 323,841 | 200 | 214.55x | 99.9% |
+| **TOTAL** | — | **441.282** | **3.287** | **920,476** | **974** | **134.26x** | **99.9%** |
 
 > Nota: Em tabuleiros muito fáceis (`easy-2`), o custo fixo da varredura MRV pode empatar com a busca linear no tempo total, mas mesmo assim elimina 100% dos retrocessos. À medida que a dificuldade cresce, a heurística MRV reduz centenas de milhares de retrocessos para algumas dezenas ou centenas, alcançando ganhos superiores a **400x**.
 
