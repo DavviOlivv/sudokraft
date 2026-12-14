@@ -1,6 +1,4 @@
-"""Testes unitarios para representacao e validacao do tabuleiro 9x9."""
-
-from __future__ import annotations
+"""Testes unitários para representação e validação do tabuleiro 9x9."""
 
 import pytest
 
@@ -57,7 +55,28 @@ def test_board_init_validates_shape_and_values() -> None:
         Board(bool_grid)
 
 
-def test_copy_isolation_and_mutation() -> None:
+def test_get_set_candidates_bounds_and_validation() -> None:
+    board = Board.empty()
+
+    with pytest.raises(IndexError):
+        board.get(-1, 0)
+    with pytest.raises(IndexError):
+        board.set(0, 9, 1)
+    with pytest.raises(IndexError):
+        board.candidates(9, 0)
+
+    with pytest.raises(InvalidBoardError):
+        board.set(0, 0, -1)
+    with pytest.raises(InvalidBoardError):
+        board.set(0, 0, 10)
+    with pytest.raises(InvalidBoardError):
+        board.set(0, 0, True)
+
+    with pytest.raises(ValueError):
+        board.to_string(empty_char="?")  # type: ignore[arg-type]
+
+
+def test_copy_isolation_mutation_and_dunders() -> None:
     original = Board.from_string(SAMPLE_PUZZLE)
     cloned = original.copy()
     cloned.set(0, 2, 4)
@@ -65,6 +84,9 @@ def test_copy_isolation_and_mutation() -> None:
     assert original.get(0, 2) == 0
     assert cloned.get(0, 2) == 4
     assert original != cloned
+    assert original != "not-a-board"
+    assert repr(original) == f"Board.from_string({SAMPLE_PUZZLE!r})"
+    assert len(original.empty_cells()) == 81 - 30
 
 
 def test_conflict_detection_row_col_box() -> None:
